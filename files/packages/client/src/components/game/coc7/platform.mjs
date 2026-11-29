@@ -394,9 +394,21 @@ export function getGameAdapter(chatId, call) {
       return { store, names, notebook:world?.notes };
     },
     async library() {
-      const [cards, presets, connections, chat, personas, lorebooks] = await Promise.all(
-        ['/characters','/prompts','/connections',`/chats/${encodeURIComponent(chatId)}`,'/characters/personas/list','/lorebooks'].map(async (route) => (await http(route)).json()),
-      );
+      // Marinara 2.5.3 lists cards a page at a time ({ items, hasMore }); earlier versions send one array.
+      const allCards = async () => {
+        const cards = [];
+        for (let offset = 0; offset < 100_000;) {
+          const page = await (await http(`/characters?limit=100&offset=${offset}`)).json();
+          if (Array.isArray(page)) return page;
+          const items = Array.isArray(page?.items) ? page.items : [];
+          cards.push(...items);
+          if (!page?.hasMore || !items.length) return cards;
+          offset += items.length;
+        }
+        return cards;
+      };
+      const [cards, presets, connections, chat, personas, lorebooks] = await Promise.all([allCards(),
+        ...['/prompts','/connections',`/chats/${encodeURIComponent(chatId)}`,'/characters/personas/list','/lorebooks'].map(async (route) => (await http(route)).json())]);
       const ready = await http(`${path}/status`).then(() => true, () => false);
       return { cards:cards.map((row) => {
         let name = row.name;

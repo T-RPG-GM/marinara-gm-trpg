@@ -1,6 +1,6 @@
 {
   "name": "마리나라 GM 전용 TRPG",
-  "version": "1.1.44",
+  "version": "1.1.45",
   "builtFor": "Marinara Engine 2.5.3 (743be3a04)",
   "exclude": [
     "packages/client/src/components/game/coc7/",

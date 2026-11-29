@@ -395,7 +395,8 @@
   border-left: 1px solid var(--coc-rule);
   background: var(--coc-card);
 }
-.coc7-game-workspace .sidebar-body { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; min-width: 0; }
+.coc7-game-workspace .sidebar-body { display: grid; grid-template-rows: auto auto minmax(0,1fr); min-height: 0; min-width: 0; }
+.coc7-game-workspace .sidebar-body > .panel-content { grid-row: -2 / -1; }
 .coc7-game-workspace .sidebar-body[hidden] { display: none; }
 /* A thin handle down the panel's left edge folds it into a strip and back. */
 .coc7-game-workspace button.panel-fold {
@@ -406,7 +407,14 @@
   font-size: .9rem; font-weight: 800; line-height: 1;
 }
 .coc7-game-workspace button.panel-fold:hover { background: var(--coc-card); color: var(--coc-text); }
-.coc7-game-workspace.panel-folded button.panel-fold { width: 2rem; border-right: 0; color: var(--coc-text); font-size: 1rem; }.coc7-game-workspace.panel-folded .board { grid-template-columns: minmax(0,1fr) auto; }
+.coc7-game-workspace.panel-folded button.panel-fold { width: 1.15rem; border-right: 0; color: var(--coc-text); font-size: .9rem; }
+/* The panel can move into a window of its own: a small button above the tabs, and the chat takes the panel's room. */
+.coc7-game-workspace .panel-window-bar { display: flex; justify-content: flex-end; padding: .25rem .4rem 0; }
+.coc7-game-workspace button.panel-window-toggle { min-height: 0; padding: .1rem .45rem; border-color: transparent; background: none; color: var(--coc-quiet); font-size: .74rem; font-weight: 650; }
+.coc7-game-workspace button.panel-window-toggle:hover { border-color: var(--coc-stroke); color: var(--coc-text); }
+.coc7-game-workspace.panel-popped .board { grid-template-columns: minmax(0,1fr); }
+.coc7-game-workspace.panel-window { grid-template-rows: minmax(0,1fr); height: 100vh; }
+.coc7-game-workspace.panel-window .sidebar { display: grid; grid-template-columns: minmax(0,1fr); border-left: 0; }.coc7-game-workspace.panel-folded .board { grid-template-columns: minmax(0,1fr) auto; }
 .coc7-game-workspace .tabs {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
@@ -704,6 +712,7 @@
 @container coc7 (min-width: 800px) {
   .coc7-game-workspace .board { grid-template-columns: var(--coc-left-width,clamp(218px,32cqw,460px)) minmax(0,1fr) clamp(237px,28cqw,360px); }
   .coc7-game-workspace.panel-folded .board { grid-template-columns: var(--coc-left-width,clamp(218px,32cqw,460px)) minmax(0,1fr) auto; }
+  .coc7-game-workspace.panel-popped .board { grid-template-columns: var(--coc-left-width,clamp(218px,32cqw,460px)) minmax(0,1fr); }
   .coc7-game-workspace .investigator-board {
     position: relative;
     display: block;
@@ -783,6 +792,8 @@
   .coc7-game-workspace.show-panel .sidebar { display: grid; border-left: 0; }
   /* Phones switch between chat and panel with the header button instead. */
   .coc7-game-workspace button.panel-fold { display: none; }
+  /* Phones have no second window: the button shows only in the panel window itself, to bring the panel back. */
+  .coc7-game-workspace:not(.panel-window) .panel-window-bar { display: none; }
   .coc7-game-workspace .sidebar { grid-template-columns: minmax(0,1fr); }
   .coc7-game-workspace .sidebar-body[hidden] { display: grid; }
   .coc7-game-workspace .mobile-only { display: inline-flex; }

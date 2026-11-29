@@ -188,6 +188,15 @@ export function createWorkspace(container, adapter, options = {}) {
   // The side panel folds into a thin strip on wide screens; remembered per browser.
   let panelFolded = false;
   try { panelFolded = window.localStorage.getItem('coc7.panelFolded') === '1'; } catch { /* Start unfolded. */ }
+  // On wide screens the side panel can also move into a window of its own, so the chat gets the whole width.
+  let panelWindow = null;
+  let panelRoot = null;
+  // Panel elements live in that window while it is open, so lookups check both places.
+  const findInPanes = (selector) => surface.querySelector(selector) ?? panelRoot?.querySelector(selector) ?? null;
+  // Dialogs and questions open in the window the Keeper is using.
+  const panelInUse = () => Boolean(panelWindow && !panelWindow.closed && panelWindow.document.hasFocus());
+  const dialogHost = () => (panelInUse() ? panelRoot : surface);
+  const hostWindow = () => (panelInUse() ? panelWindow : window);
   let choosingScenes = false;
   const urls = new Map();
   const imageColors = new Map();
@@ -285,7 +294,7 @@ export function createWorkspace(container, adapter, options = {}) {
     running = { controller, cancelLocation };
     announce(label);
     surface.setAttribute('aria-busy', 'true');
-    for (const control of surface.querySelectorAll('[data-cancel]')) {
+    for (const control of [surface,panelRoot].flatMap((root) => (root ? [...root.querySelectorAll('[data-cancel]')] : []))) {
       control.hidden = control.dataset.cancel !== cancelLocation;
     }
     let completed = false;
@@ -365,14 +374,14 @@ export function createWorkspace(container, adapter, options = {}) {
     active = 'sheet';
     smallPane = true;
     render();
-    surface.querySelector('[data-investigator-sheet]')?.focus({ preventScroll:true });
+    findInPanes('[data-investigator-sheet]')?.focus({ preventScroll:true });
   }
 
   function openPersonaSheet() {
     active = 'persona';
     smallPane = true;
     render();
-    surface.querySelector('[data-tab="persona"]')?.focus({ preventScroll:true });
+    findInPanes('[data-tab="persona"]')?.focus({ preventScroll:true });
   }
 
   function investigatorName() {
@@ -422,7 +431,7 @@ export function createWorkspace(container, adapter, options = {}) {
         setPortraitChoice(asset ? { asset } : { remote })();
       },{ class:'portrait-candidate','aria-label':`${leftPortraitAction} · ${title}`,'aria-pressed':String(selected) });
     })));
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
   }
 
@@ -431,7 +440,7 @@ export function createWorkspace(container, adapter, options = {}) {
     active = 'sheet';
     smallPane = true;
     render();
-    const picker = surface.querySelector('input[name=image]');
+    const picker = findInPanes('input[name=image]');
     if (picker) {
       picker.closest('details').open = true;
       picker.focus();
@@ -642,14 +651,14 @@ export function createWorkspace(container, adapter, options = {}) {
         canUseAsPortrait ? button(leftPortraitAction,() => { close(); setPortraitChoice(asset ? { asset } : { remote })(); },{ class:'viewer-chip' }) : null,
         button(messageIcon('close'),close,{ class:'viewer-icon',title:'닫기','aria-label':'닫기' })),
       el('div',{ class:'viewer-body' },el('div',{ class:'viewer-stage' },image),illustrationPromptView(entry,close)));
-      surface.append(dialog);
+      dialogHost().append(dialog);
       dialog.showModal();
       return;
     }
     dialog.append(row(el('strong',{},title),
       canUseAsPortrait ? button(leftPortraitAction,() => { close(); setPortraitChoice(asset ? { asset } : { remote })(); }) : null,
       button('닫기',close)),preview);
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
   }
 
@@ -802,7 +811,7 @@ export function createWorkspace(container, adapter, options = {}) {
           button('닫기',() => dialog.close()))),
       el('div',{ class:'sheet-top' },identity,attributes,box('캐릭터 이미지',el('div',{ class:'sheet-photo' },photo))),
       ...[vitals,madness,skillBox].filter(Boolean));
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
   }
 
@@ -942,7 +951,7 @@ export function createWorkspace(container, adapter, options = {}) {
     const cancel = button('취소',() => dialog.close());
     dialog.addEventListener('close',() => dialog.remove(),{ once:true });
     dialog.append(row(headline(title),cancel),form(submit,content,submitLabel));
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
     (dialog.querySelector('[autofocus], textarea[name="message"]') ?? cancel).focus();
   }
@@ -1032,7 +1041,7 @@ export function createWorkspace(container, adapter, options = {}) {
       el('p',{ class:'confirm-note' },notice),
       el('div',{ class:'confirm-actions' },cancel,
         button('삭제',() => { dialog.close(); onConfirm(); },{ class:'confirm-delete' }))].filter(Boolean));
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
     cancel.focus();
   }
@@ -1265,7 +1274,7 @@ export function createWorkspace(container, adapter, options = {}) {
     dialog.addEventListener('close',() => dialog.remove(),{ once:true });
     const body = el('div',{ class:'prompt-breakdown-body' },note('프롬프트 기록을 불러오는 중…'));
     dialog.append(body);
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
     adapter.promptSnapshot(record.promptId).then((snapshot) => {
       // Plain numbers here: each line already says 토큰.
@@ -1525,12 +1534,12 @@ export function createWorkspace(container, adapter, options = {}) {
           }),
           note('오늘 환율(달러·위안)은 공개 환율 서비스(frankfurter)에서 가져와요. 버튼을 누를 때만 요청해요.')),
         only ? null : button('사용량 기록 초기화',() => {
-          if (window.confirm('이 게임의 토큰 사용 기록을 모두 지울까요? 단가와 환율 설정은 남아요.')) save((next) => { next.usageLog = []; audit(next,'토큰 사용 기록 초기화'); });
+          if (hostWindow().confirm('이 게임의 토큰 사용 기록을 모두 지울까요? 단가와 환율 설정은 남아요.')) save((next) => { next.usageLog = []; audit(next,'토큰 사용 기록 초기화'); });
         },{ class:'usage-reset' }),
       ].flat(Infinity).filter((part) => part != null && part !== false));
     };
     paint();
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
   }
 
@@ -1648,7 +1657,7 @@ export function createWorkspace(container, adapter, options = {}) {
   function previewMacro(source, personaId) {
     const expanded = expandMacro(state, source, (label, choices) => {
       const labels = choices.map((item) => item.split(',')[0]);
-      const response = window.prompt(choices.length ? `${label}\n${labels.join(' / ')}` : label, labels[0] ?? '');
+      const response = hostWindow().prompt(choices.length ? `${label}\n${labels.join(' / ')}` : label, labels[0] ?? '');
       if (response === null) return null;
       if (!choices.length) {
         if (/\r|\n/.test(response)) throw Error('매크로 질문은 한 줄로 답하세요.');
@@ -1658,7 +1667,7 @@ export function createWorkspace(container, adapter, options = {}) {
       if (!found) throw Error('매크로 질문의 보기 중 하나를 입력하세요.');
       return found.includes(',') ? found.slice(found.indexOf(',') + 1) : found;
     },undefined,personaId);
-    return window.confirm(`매크로 실행 미리보기\n\n${expanded}`) ? expanded : null;
+    return hostWindow().confirm(`매크로 실행 미리보기\n\n${expanded}`) ? expanded : null;
   }
 
   function send() {
@@ -2057,7 +2066,7 @@ export function createWorkspace(container, adapter, options = {}) {
             field('분류',select('category',categories,category))),
           toggle('자동 작성',check('auto',skill.auto && !skill.locked)),
           el('div',{ class:'row skill-actions' },button('기능 삭제', () => {
-            if (window.confirm(`${skill.name} 기능을 삭제할까요?`)) action((next) => {
+            if (hostWindow().confirm(`${skill.name} 기능을 삭제할까요?`)) action((next) => {
               const target = sheetFor(next,personaId);
               target.skills = target.skills.filter((item) => item.id !== skill.id);
               capResources(next,personaId);
@@ -2244,7 +2253,7 @@ export function createWorkspace(container, adapter, options = {}) {
       state.macros.filter((item) => item.favorite).length ? row(...state.macros.filter((item) => item.favorite).map((item) => button(`#${item.name}`, () => { draft = `#${item.name}`; send(); }))) : null,
       state.macros.map((item) => el('details', { class:'record','data-disclosure-id':item.id }, el('summary', {}, `#${item.name}`), edit(item),
         row(button('실행 미리보기', () => { draft = `#${item.name}`; send(); }), button('삭제', () => {
-          if (window.confirm(`#${item.name}을 삭제할까요?`)) action((next) => { next.macros = next.macros.filter((other) => other.id !== item.id); })();
+          if (hostWindow().confirm(`#${item.name}을 삭제할까요?`)) action((next) => { next.macros = next.macros.filter((other) => other.id !== item.id); })();
         })))),
       edit())];
   }
@@ -2280,7 +2289,7 @@ export function createWorkspace(container, adapter, options = {}) {
       } else handleHandoutDisclosure(next,target);
     }),{ title:item.public ? '채팅과 AI에서 공개 취소' : '채팅과 AI에 공개' });
     const deleteHandout = button('삭제',() => {
-      if (!window.confirm(`${item.title}을 삭제할까요?`)) return;
+      if (!hostWindow().confirm(`${item.title}을 삭제할까요?`)) return;
       action((next,changes) => {
         next.handouts = next.handouts.filter(({ id }) => id !== item.id);
         next.timeline = next.timeline.filter((entry) => entry.handoutId !== item.id);
@@ -2511,7 +2520,7 @@ export function createWorkspace(container, adapter, options = {}) {
             removeAsset(next,media,target.profileId);
             delete target.profileId;
           }),{ class:'npc-minor' }) : null,
-          button('삭제', () => { if (window.confirm(`${npc.name}을 삭제할까요?`)) action((next,media) => {
+          button('삭제', () => { if (hostWindow().confirm(`${npc.name}을 삭제할까요?`)) action((next,media) => {
             removeAsset(next,media,npc.profileId);
             next.npcs = next.npcs.filter((item) => item.id !== npc.id);
           })(); },{ class:'npc-minor npc-delete','aria-label':`${npc.name} 삭제` }),
@@ -2542,7 +2551,7 @@ export function createWorkspace(container, adapter, options = {}) {
       el('p',{ class:'message-text' },item.text),row(
         button('기록 수정',() => messageDialog('조사 노트 수정','수정 저장',noteFields(item),(values) => saveNote(values,item.id)),{ 'aria-haspopup':'dialog' }),
         button('기록 삭제', () => {
-          if (window.confirm('이 기록을 삭제할까요?')) action((next) => { next.notes = next.notes.filter((other) => other.id !== item.id); })();
+          if (hostWindow().confirm('이 기록을 삭제할까요?')) action((next) => { next.notes = next.notes.filter((other) => other.id !== item.id); })();
         })));
     const automatic = notes.filter((item) => item.source);
     return [aiNotePicker(notes),section('AI가 알게 된 내용',automatic.length ? automatic.map(record) : note('AI 답변 뒤 새로 알게 된 내용과 가설이 자동으로 갱신됩니다.')),
@@ -2987,11 +2996,11 @@ export function createWorkspace(container, adapter, options = {}) {
           else if (memoryWatch === 'manual') announce('기억 서재 정리를 멈췄어요.','notice');
           memoryWatch = '';
         }
-        const host = surface.querySelector(`.memory-room[data-room="${roomId}"]`);
+        const host = findInPanes(`.memory-room[data-room="${roomId}"]`);
         if (host) drawMemoryRoom(host,roomId,status);
         if (phase.kind === 'running') pollMemoryRoom(roomId,4000);
       }).catch((error) => {
-        const host = surface.querySelector(`.memory-room[data-room="${roomId}"]`);
+        const host = findInPanes(`.memory-room[data-room="${roomId}"]`);
         host?.replaceChildren(note(`기억 서재 확장에 연결하지 못했어요. 확장이 켜져 있는지 확인하세요 · ${error.message}`));
       });
     },delay);
@@ -3049,7 +3058,7 @@ export function createWorkspace(container, adapter, options = {}) {
         });
         announce('게임 제목을 저장했습니다.','ok');
       },[field('큰 제목',campaign),field('작은 제목',subtitle)],'제목 저장'));
-    surface.append(dialog);
+    dialogHost().append(dialog);
     dialog.showModal();
     (focus === 'session' ? subtitle : campaign).focus();
   }
@@ -3147,7 +3156,7 @@ export function createWorkspace(container, adapter, options = {}) {
       }),{ title:'AI 조사자에게 이 장소 이름을 다시 알려요. 채팅에 나간 결과는 그대로예요.' })
       : button('결과 공개',withSaved((next,item) => revealSpot(next,item)),{ title:'결과를 채팅에 공개해요' });
     const remove = button('삭제',() => {
-      if (!window.confirm(`'${spot.name}' 조사 지점을 삭제할까요? 채팅에 나간 결과는 그대로예요.`)) return;
+      if (!hostWindow().confirm(`'${spot.name}' 조사 지점을 삭제할까요? 채팅에 나간 결과는 그대로예요.`)) return;
       action((next) => {
         next.spots = next.spots.filter(({ id }) => id !== spot.id);
         audit(next,`조사 지점 삭제 · ${spot.name}`);
@@ -3398,6 +3407,44 @@ export function createWorkspace(container, adapter, options = {}) {
     return { messages, attachments, unattached, featured };
   }
 
+  // The panel window takes this page's stylesheets and theme, so the panel looks as it does beside the chat.
+  function openPanelWindow() {
+    if (panelWindow && !panelWindow.closed) { panelWindow.focus(); return; }
+    const width = Math.round(Math.min(620,Math.max(400,(surface.querySelector('.sidebar')?.getBoundingClientRect().width ?? 420) + 40)));
+    const popup = window.open('','coc7-panel',`popup=yes,width=${width},height=${Math.round((window.outerHeight || 900) * 0.92)}`);
+    if (!popup) { announce('새 창을 열지 못했어요. 브라우저가 팝업을 막았는지 확인해 주세요.','error'); return; }
+    const doc = popup.document;
+    doc.head.replaceChildren(...[...document.querySelectorAll('link[rel="stylesheet"], style')].map((node) => {
+      const copy = doc.importNode(node,true);
+      if (node.href) copy.href = node.href;
+      return copy;
+    }));
+    doc.title = `${state.title} · 캠페인 패널`;
+    for (const { name, value } of document.documentElement.attributes) doc.documentElement.setAttribute(name,value);
+    for (const { name, value } of document.body.attributes) doc.body.setAttribute(name,value);
+    doc.body.style.margin = '0';
+    panelRoot = doc.createElement('div');
+    panelRoot.className = 'coc7-game-workspace panel-window show-panel';
+    panelRoot.lang = 'ko';
+    doc.body.replaceChildren(panelRoot);
+    panelWindow = popup;
+    // Closing the window brings the panel back beside the chat.
+    const watch = setInterval(() => {
+      if (!popup.closed && panelWindow === popup) return;
+      clearInterval(watch);
+      if (panelWindow === popup) closePanelWindow();
+    },600);
+    render();
+  }
+  function closePanelWindow() {
+    const popup = panelWindow;
+    panelWindow = null;
+    panelRoot = null;
+    if (popup && !popup.closed) popup.close();
+    if (!closed && state) render();
+  }
+  window.addEventListener('pagehide',closePanelWindow);
+
   function render() {
     if (closed || !state) return;
     if (selectedScenes.size) {
@@ -3408,7 +3455,7 @@ export function createWorkspace(container, adapter, options = {}) {
     const messages = layout.messages.slice(-older);
     const { attachments, unattached, featured } = layout;
     const oldTimeline = surface.querySelector('.timeline');
-    const oldPanel = surface.querySelector('.panel-content');
+    const oldPanel = findInPanes('.panel-content');
     const oldComposer = surface.querySelector('#coc7-keeper-input');
     const caret = oldComposer === document.activeElement ? [oldComposer.selectionStart,oldComposer.selectionEnd] : null;
     const panelScroll = oldPanel?.dataset.tab === active ? oldPanel.scrollTop : 0;
@@ -3465,7 +3512,9 @@ export function createWorkspace(container, adapter, options = {}) {
     surface.style.setProperty('--portrait-image-color', imageColors.get(photo?.asset || photo?.remote) || '');
     applyPortraitFrame();
     surface.classList.toggle('show-panel',smallPane);
-    surface.classList.toggle('panel-folded',panelFolded);
+    const popped = Boolean(panelRoot);
+    surface.classList.toggle('panel-folded',panelFolded && !popped);
+    surface.classList.toggle('panel-popped',popped);
     const foldLabel = panelFolded ? '패널 펼치기' : '패널 접기';
     const foldHandle = button(el('span',{ 'aria-hidden':true },panelFolded ? '‹' : '›'),() => {
       panelFolded = !panelFolded;
@@ -3473,13 +3522,17 @@ export function createWorkspace(container, adapter, options = {}) {
       render();
     },{ class:'panel-fold',title:foldLabel,'aria-label':foldLabel,'aria-expanded':String(!panelFolded) });
     surface.setAttribute('aria-busy',String(!!running));
+    const windowButton = button(popped ? '⧉ 원래 자리로' : '⧉ 새 창으로',popped ? closePanelWindow : openPanelWindow,
+      { class:'panel-window-toggle',title:popped ? '패널을 채팅 옆으로 돌려놓기' : '패널을 따로 창으로 열기' });
+    const sidebar = el('aside',{ class:'sidebar', 'aria-label':'캠페인 관리' },popped ? null : foldHandle,
+      el('div',{ class:'sidebar-body', hidden:(panelFolded && !popped) || undefined },el('div',{ class:'panel-window-bar' },windowButton),tabBar,panel));
     surface.replaceChildren(
       el('div',{},
         el('header',{ class:'workspace-head' },el('div',{class:'game-heading'},
           el('h1',{},button(state.title,() => editTitles('campaign'),{ class:'heading-edit',title:'큰 제목 수정','aria-haspopup':'dialog' })),
           button(sessionHeading(currentSession(state) ?? { number:state.session }),
             () => editTitles('session'),{ class:'session-label heading-edit',title:'작은 제목 수정','aria-haspopup':'dialog' })),
-          button(smallPane ? '채팅 보기' : '패널 보기',() => { smallPane = !smallPane; render(); },{ class:'mobile-only' })),
+          popped ? null : button(smallPane ? '채팅 보기' : '패널 보기',() => { smallPane = !smallPane; render(); },{ class:'mobile-only' })),
         el('div',{ class:'workspace-notice','data-status':true, role:'status', 'aria-live':'polite' })),
       el('div',{ class:'board' },
         investigatorBoard(),
@@ -3487,8 +3540,11 @@ export function createWorkspace(container, adapter, options = {}) {
           el('div',{ class:'chat-heading' },
             row(portrait({},'heading'),investigatorName()),illustrationTools()),
           timeline,compose()),
-        el('aside',{ class:'sidebar', 'aria-label':'캠페인 관리' },foldHandle,
-          el('div',{ class:'sidebar-body', hidden:panelFolded || undefined },tabBar,panel))));
+        popped ? null : sidebar));
+    if (popped) {
+      panelRoot.style.cssText = surface.style.cssText;
+      panelRoot.replaceChildren(sidebar);
+    }
     // Phones show the tabs as one sideways row; keep the open tab in view.
     const pressedTab = tabBar.querySelector('[aria-pressed="true"]');
     if (pressedTab && tabBar.scrollWidth > tabBar.clientWidth) tabBar.scrollLeft = pressedTab.offsetLeft - (tabBar.clientWidth - pressedTab.offsetWidth) / 2;
@@ -3543,6 +3599,8 @@ export function createWorkspace(container, adapter, options = {}) {
   return {
     async cleanup() {
       closed = true;
+      window.removeEventListener('pagehide',closePanelWindow);
+      closePanelWindow();
       clearTimeout(statusTimer);
       running?.controller.abort();
       await loaded;
