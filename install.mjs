@@ -9,7 +9,7 @@
 //  1. copies the CoC files (files/…) into the Marinara folder;
 //  2. lists them in .git/info/exclude, so Marinara's launcher (start.bat runs `git clean` on the source folders)
 //     never deletes them;
-//  3. applies patches/coc7-host.patch — the few lines in Marinara's own files that connect CoC (new-game menu,
+//  3. applies patches/coc7-host.patch (or patches/<older Marinara version>/… when that is the one that fits) — the few lines in Marinara's own files that connect CoC (new-game menu,
 //     chat screen, server routes, illustration route). If they do not fit this Marinara version, every file is
 //     put back as it was and nothing is built;
 //  4. applies patches/build-compat.patch when it fits (type annotations some setups need to build);
@@ -80,15 +80,21 @@ const fits = (patch) => git(['apply', '--check', '--whitespace=nowarn', patch]).
 // Whether any CoC line the patch adds is in Marinara's files. After a failed or undone install none is,
 // even when Marinara changed the lines around them so that the patch fits in neither direction.
 // Only lines naming CoC count: the patch also re-indents ordinary Marinara lines that exist either way.
-function present(patch) {
+// Lines that the patches in `except` also add are not counted, so an older release is told apart from this one.
+function cocLines(patch) {
   let file = '';
   const added = new Map();
   for (const line of readFileSync(patch, 'utf8').split(/\r?\n/)) {
     if (line.startsWith('+++ ')) { file = line.slice(4).replace(/^b\//, ''); continue; }
     if (file && line.startsWith('+') && /coc/i.test(line)) added.set(file, [...(added.get(file) ?? []), line.slice(1).trim()]);
   }
-  return [...added].some(([name, lines]) => {
-    if (!existsSync(join(root, name))) return false;
+  return added;
+}
+function present(patch, except = []) {
+  const shared = new Set(except.flatMap((other) => [...cocLines(other).values()].flat()));
+  return [...cocLines(patch)].some(([name, all]) => {
+    const lines = all.filter((line) => !shared.has(line));
+    if (!lines.length || !existsSync(join(root, name))) return false;
     const text = readFileSync(join(root, name), 'utf8');
     return lines.some((line) => text.includes(line));
   });
@@ -179,8 +185,23 @@ function build() {
   }
 }
 
-const hostPatch = join(here, 'patches', 'coc7-host.patch');
-const compatPatch = join(here, 'patches', 'build-compat.patch');
+// The connection lines for each Marinara version this release supports: patches/ for the newest, and a folder
+// per older version (patches/2.5.2/…). Whichever fits the Marinara folder goes in.
+const olderVersions = readdirSync(join(here, 'patches'))
+  .filter((name) => /^\d+\.\d+\.\d+$/.test(name))
+  .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+const patchSet = (name) => [join(here, 'patches', name), ...olderVersions.map((version) => join(here, 'patches', version, name))]
+  .filter((patch) => existsSync(patch));
+const hostPatches = patchSet('coc7-host.patch');
+const compatPatches = patchSet('build-compat.patch');
+// The version that is in, or fits as it is; otherwise each is tried with a three-way merge, newest first.
+function applyFitting(patches, { required }) {
+  const ready = patches.find((patch) => applied(patch)) ?? patches.find((patch) => fits(patch));
+  if (ready) return applyPatch(ready, { required });
+  if (patches.some((patch) => applyPatch(patch, { required: true }))) return true;
+  if (!required) say('  · build-compat.patch: 이 버전에는 필요 없거나 맞지 않아 건너뛰었어요');
+  return !required;
+}
 // Connection lines of earlier releases. They change the same lines as the current patch, so an install over an
 // older release takes the old lines out first; uninstall also removes them when only an old release is in.
 const legacyDir = join(here, 'patches', 'legacy');
@@ -188,9 +209,9 @@ const legacyPatches = existsSync(legacyDir)
   ? readdirSync(legacyDir).filter((name) => name.endsWith('.patch')).map((name) => join(legacyDir, name))
   : [];
 function removeLegacy() {
-  if (applied(hostPatch)) return true;
+  if (hostPatches.some((patch) => applied(patch))) return true;
   for (const patch of legacyPatches) {
-    if (fits(patch) || !present(patch)) continue;
+    if (fits(patch) || !present(patch, hostPatches)) continue;
     say(`  · 예전 판 연결(${patch.split(/[\\/]/).pop()})을 먼저 빼요`);
     if (!reversePatch(patch)) return false;
   }
@@ -201,17 +222,36 @@ say(`${manifest.name} ${manifest.version}`);
 say(`Marinara 폴더: ${root}`);
 try {
   const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-  say(`Marinara 버전: ${version}  (이 패키지는 ${manifest.builtFor} 기준으로 만들었어요)`);
+  say(`Marinara 버전: ${version}  (이 패키지는 ${manifest.supports ?? manifest.builtFor}에서 쓸 수 있어요)`);
 } catch { /* version shown only when readable */ }
 if (!hasGit) say('※ git 폴더(.git)가 없는 설치예요. 연결 부분은 정확히 맞을 때만 들어가요.');
 try { execFileSync('git', ['--version'], { stdio: 'ignore' }); } catch { fail('git이 필요해요. Marinara를 설치할 때 함께 깔린 git이 PATH에 있는지 확인해 주세요.'); }
 
 if (command === 'check') {
-  say(`\n연결 부분: ${applied(hostPatch) ? '이미 들어가 있음' : fits(hostPatch) ? '그대로 넣을 수 있음' : '그대로는 안 맞음 (설치 때 합치기를 시도해요)'}`);
+  say(`\n연결 부분: ${hostPatches.some((patch) => applied(patch)) ? '이미 들어가 있음' : hostPatches.some((patch) => fits(patch)) ? '그대로 넣을 수 있음' : '그대로는 안 맞음 (설치 때 합치기를 시도해요)'}`);
   process.exit(0);
 }
 
 if (command === 'install' || command === 'reapply') {
+  // A connection that cannot go in leaves Marinara as it was: the game files and the exclude list go back too,
+  // so files this Marinara cannot build never stay behind for its next start.
+  const savedFiles = backup(ownedFiles);
+  const savedExclude = hasGit && existsSync(excludeFile) ? readFileSync(excludeFile) : null;
+  const stop = (text) => {
+    for (const [file, data] of savedFiles) {
+      if (data === null) rmSync(join(root, file), { force: true });
+      else writeFileSync(join(root, file), data);
+    }
+    for (const dir of manifest.ownedDirs) {
+      const full = join(root, dir);
+      if (existsSync(full) && !readdirSync(full).length) rmSync(full, { recursive: true, force: true });
+    }
+    if (hasGit) {
+      if (savedExclude === null) writeExclude(false);
+      else writeFileSync(excludeFile, savedExclude);
+    }
+    fail(text);
+  };
   say('\n[1/4] 게임 파일 복사');
   for (const file of ownedFiles) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -223,12 +263,12 @@ if (command === 'install' || command === 'reapply') {
   say(hasGit ? '  · .git/info/exclude 에 등록했어요' : '  · git 폴더가 없어 건너뛰었어요');
   say('\n[3/4] Marinara에 게임 연결');
   if (!removeLegacy()) {
-    fail('예전 판의 연결 부분을 자동으로 빼지 못했어요. Marinara 파일은 그대로 두었어요.\n       Marinara 폴더에서 git으로 해당 파일을 원래대로 되돌린 뒤 다시 실행해 주세요.');
+    stop('예전 판의 연결 부분을 자동으로 빼지 못했어요. Marinara 파일과 게임 파일은 그대로 두었어요.\n       Marinara 폴더에서 git으로 해당 파일을 원래대로 되돌린 뒤 다시 실행해 주세요.');
   }
-  if (!applyPatch(hostPatch, { required: true })) {
-    fail('이 Marinara 버전에는 게임 연결 부분이 맞지 않아요. 파일은 원래대로 되돌렸어요.\n       새 버전의 패키지를 받아 주세요. (게임 파일 복사와 보호는 그대로 남아 있어요)');
+  if (!applyFitting(hostPatches, { required: true })) {
+    stop(`이 Marinara 버전에는 게임 연결 부분이 맞지 않아요. 아무것도 바꾸지 않고 원래대로 되돌렸어요.\n       이 패키지는 ${manifest.supports}에서 쓸 수 있어요. Marinara를 업데이트하거나 새 패키지를 받아 주세요.`);
   }
-  applyPatch(compatPatch, { required: false });
+  applyFitting(compatPatches, { required: false });
   say('\n[4/4]');
   build();
   say('\n[완료] Marinara를 다시 시작하면 "새 대화 → GM(게임) → 마리나라 GM 전용 TRPG"로 시작할 수 있어요.');
@@ -237,8 +277,8 @@ if (command === 'install' || command === 'reapply') {
   say('\n[1/3] Marinara에서 게임 연결 빼기');
   // The build-compat lines stay: they are plain type annotations that keep some setups building.
   // Only an earlier release's lines in (never updated to this one): those are the ones to take out.
-  const legacyIn = !applied(hostPatch) && legacyPatches.find((patch) => applied(patch));
-  if (!(legacyIn ? reversePatch(legacyIn) : reversePatch(hostPatch))) {
+  const inPatch = hostPatches.find((patch) => applied(patch)) ?? legacyPatches.find((patch) => applied(patch)) ?? hostPatches[0];
+  if (!reversePatch(inPatch)) {
     fail('Marinara 파일에서 게임 연결 부분을 자동으로 빼지 못했어요. 게임 파일도 그대로 두었어요 (지우면 빌드가 깨져요).\n       Marinara 폴더에서 git으로 해당 파일을 원래대로 되돌린 뒤 다시 실행해 주세요.');
   }
   say('\n[2/3] 게임 파일 지우기');
