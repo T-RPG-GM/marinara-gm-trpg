@@ -1,6 +1,6 @@
 # 마리나라 GM 전용 TRPG
 
-> **베타 (v1.1.43)**: 매일 쓰면서 다듬는 중이에요. 설치하기 전에 Marinara 데이터를 백업해 두세요. 문제가 있으면 이슈로 알려 주세요.
+> **베타 (v1.1.44)**: 매일 쓰면서 다듬는 중이에요. 설치하기 전에 Marinara 데이터를 백업해 두세요. 문제가 있으면 이슈로 알려 주세요.
 
 Marinara Engine용 비공식 확장이에요. GM(게임) 모드에 <strong>「마리나라 GM 전용 TRPG」</strong>를 더해요. 크툴루의 부름 7판 규칙과 호환돼요.
 
@@ -24,7 +24,7 @@ Marinara Engine용 비공식 확장이에요. GM(게임) 모드에 <strong>「�
 
 ## 준비물
 
-- **Marinara Engine 2.5.2** — git으로 설치하고 `start.bat`으로 켜는 Windows 설치에서 만들고 시험했어요. 다른 판에서는 연결 부분이 맞지 않으면 아무것도 바꾸지 않고 멈춰요.
+- **Marinara Engine 2.5.3** — git으로 설치하고 `start.bat`으로 켜는 Windows 설치에서 만들고 시험했어요. 다른 판에서는 연결 부분이 맞지 않으면 아무것도 바꾸지 않고 멈춰요. 2.5.2 이하에서는 Marinara를 먼저 2.5.3으로 업데이트해 주세요.
 - **Node.js, git** — Marinara를 설치할 때 함께 깔려 있어요.
 - **텍스트 모델 연결** (필수) — AI 조사자가 답할 때 써요. Marinara에 저장된 연결 하나를 골라 써요.
 - **이미지 생성 연결** (선택) — 삽화를 그릴 때 써요. 예: NovelAI.
@@ -132,7 +132,7 @@ Marinara를 끄고 <strong>`제거.bat`</strong>을 실행하면 게임 파일�
 
 ## 알려진 한계
 
-- Marinara Engine 2.5.2, Windows에서만 시험했어요. Linux · macOS는 `node install.mjs install`로 될 수 있지만 확인하지 않았어요.
+- Marinara Engine 2.5.3, Windows에서만 시험했어요. Linux · macOS는 `node install.mjs install`로 될 수 있지만 확인하지 않았어요.
 - AI는 조사자 한 명을 맡아요.
 - 삽화가 어떻게 나오는지는 이미지 모델과 이미지 연결의 Prompt Prefix에 따라 달라요. 모든 그림에 들어가는 태그라서, 장면과 맞지 않는 태그가 있으면 계속 영향을 줘요.
 - 파일 이름과 내부 이름의 `coc7`은 예전 판과 게임 기록을 그대로 쓰기 위한 이름이에요.

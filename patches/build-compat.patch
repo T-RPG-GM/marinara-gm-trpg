@@ -1,38 +1,8 @@
-diff --git a/packages/client/src/components/chat/EncounterModal.tsx b/packages/client/src/components/chat/EncounterModal.tsx
-index 88e50b2e5..913faad91 100644
---- a/packages/client/src/components/chat/EncounterModal.tsx
-+++ b/packages/client/src/components/chat/EncounterModal.tsx
-@@ -2,6 +2,7 @@
- // Combat Encounter Modal — Full turn-based combat UI
- // ──────────────────────────────────────────────
- import { useState, useEffect, useRef, useCallback, useMemo, Component, type ReactNode } from "react";
-+import type { MouseEvent as ReactMouseEvent } from "react";
- import { motion, AnimatePresence } from "framer-motion";
- import { useBackdropDismiss } from "../../hooks/use-backdrop-dismiss";
- import {
-@@ -204,7 +205,7 @@ function TargetSelection({ attackType, enemies, party, onSelect, onCancel }: Tar
-         initial={{ scale: 0.9, opacity: 0 }}
-         animate={{ scale: 1, opacity: 1 }}
-         exit={{ scale: 0.9, opacity: 0 }}
--        onClick={(e) => e.stopPropagation()}
-+        onClick={(e: ReactMouseEvent<HTMLDivElement>) => e.stopPropagation()}
-       >
-         <h3
-           id="encounter-target-title"
-@@ -390,7 +391,7 @@ function EncounterConfig() {
-         initial={{ scale: 0.9, opacity: 0 }}
-         animate={{ scale: 1, opacity: 1 }}
-         exit={{ scale: 0.9, opacity: 0 }}
--        onClick={(e) => e.stopPropagation()}
-+        onClick={(e: ReactMouseEvent<HTMLDivElement>) => e.stopPropagation()}
-       >
-         <h2
-           id="encounter-config-title"
 diff --git a/packages/client/src/components/chat/QuickReplyMenu.tsx b/packages/client/src/components/chat/QuickReplyMenu.tsx
-index be6cfc54d..af3bfd15e 100644
+index e07d9567f..c3b937eae 100644
 --- a/packages/client/src/components/chat/QuickReplyMenu.tsx
 +++ b/packages/client/src/components/chat/QuickReplyMenu.tsx
-@@ -276,7 +276,7 @@ export function QuickReplyMenu({ actions, disabled = false }: QuickReplyMenuProp
+@@ -267,7 +267,7 @@ export function QuickReplyMenu({ actions, disabled = false }: QuickReplyMenuProp
                >
                  {visibleActions.map((action, index) => (
                    <motion.button
@@ -41,7 +11,7 @@ index be6cfc54d..af3bfd15e 100644
                        itemRefs.current[index] = element;
                      }}
                      key={action.id}
-@@ -284,7 +284,7 @@ export function QuickReplyMenu({ actions, disabled = false }: QuickReplyMenuProp
+@@ -275,7 +275,7 @@ export function QuickReplyMenu({ actions, disabled = false }: QuickReplyMenuProp
                      role="menuitem"
                      disabled={action.disabled}
                      onClick={() => void handleSelect(action)}
@@ -50,30 +20,19 @@ index be6cfc54d..af3bfd15e 100644
                      aria-label={localizeUi("ui.chat.quickreplymenu.value1Value2", {
                        value1: action.label,
                        value2: action.description,
-diff --git a/packages/client/src/components/layout/GlobalOmnibar.tsx b/packages/client/src/components/layout/GlobalOmnibar.tsx
-index 2cb6beb88..510557486 100644
---- a/packages/client/src/components/layout/GlobalOmnibar.tsx
-+++ b/packages/client/src/components/layout/GlobalOmnibar.tsx
-@@ -2018,7 +2018,7 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
-       initial={{ opacity: 0 }}
-       animate={{ opacity: 1 }}
-       transition={reduceMotion ? { duration: 0 } : { duration: 0.12, ease: "easeOut" }}
--      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-+      onMouseDown={(event: MouseEvent<HTMLDivElement>) => event.target === event.currentTarget && onClose()}
-       onKeyDown={companion ? closeCompanionOnEscape : trapFocus}
-     >
-       {/* Slice 73: the height transition is the desktop dialog's. On a phone the panel is the full screen, and
 diff --git a/packages/client/src/components/layout/ChatSidebar.tsx b/packages/client/src/components/layout/ChatSidebar.tsx
-index e6981ef..dd25858 100644
+index 446210b63..d825be3e6 100644
 --- a/packages/client/src/components/layout/ChatSidebar.tsx
 +++ b/packages/client/src/components/layout/ChatSidebar.tsx
-@@ -1,4 +1,5 @@
- import { insertLibraryItems } from "../../lib/library-order";
+@@ -65,6 +65,7 @@ import { formatRelativeContact } from "../../lib/relative-time";
+ import { ChatRowPeek } from "./ChatRowPeek";
+ import { HomeNewChatLauncher } from "../chat/HomeNewChatLauncher";
+ import { Fragment, lazy, Suspense, useState, useCallback, useMemo, useRef, useEffect } from "react";
 +import type { DragEvent as ReactDragEvent } from "react";
- import { useLibraryFolderDrag } from "../../hooks/use-library-folder-drag";
- import { useLibraryOrder } from "../../hooks/use-library-order";
- // ──────────────────────────────────────────────
-@@ -2150,22 +2151,22 @@ function FolderRow({
+ import { useTouchFolderDrag } from "../../hooks/use-touch-folder-drag";
+ import { usePresenceClock } from "../../hooks/use-presence-clock";
+ import { usePanelKeyboardFocus } from "./use-panel-keyboard-focus";
+@@ -2264,22 +2265,22 @@ function FolderRow({
        data-chat-folder-id={folder.id}
        dragListener={false}
        as="div"
@@ -100,3 +59,27 @@ index e6981ef..dd25858 100644
          if (!draggedChatId) return;
          event.preventDefault();
          event.stopPropagation();
+diff --git a/packages/client/src/components/layout/GlobalOmnibar.tsx b/packages/client/src/components/layout/GlobalOmnibar.tsx
+index 1d3f50137..bb512ceed 100644
+--- a/packages/client/src/components/layout/GlobalOmnibar.tsx
++++ b/packages/client/src/components/layout/GlobalOmnibar.tsx
+@@ -2115,7 +2115,7 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
+       data-mari-float={float.active ? (float.zone ?? "free") : undefined}
+       data-mari-float-dragging={float.dragging ? "true" : undefined}
+       data-mari-composer-focused={composerFocused ? "true" : undefined}
+-      onFocus={(event) => setComposerFocused(event.target.classList.contains("mari-workspace-composer__input"))}
++      onFocus={(event: React.FocusEvent<HTMLDivElement>) => setComposerFocused(event.target.classList.contains("mari-workspace-composer__input"))}
+       onBlur={() => setComposerFocused(false)}
+       className={
+         nonModal
+@@ -2128,8 +2128,8 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
+       initial={{ opacity: 0 }}
+       animate={{ opacity: 1 }}
+       transition={reduceMotion ? { duration: 0 } : { duration: 0.12, ease: "easeOut" }}
+-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+-      onKeyDown={(event) => {
++      onMouseDown={(event: MouseEvent<HTMLDivElement>) => event.target === event.currentTarget && onClose()}
++      onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) => {
+         // React bubbles keys from overlays portaled out of her window (the image lightbox and its model picker,
+         // #9387) up to here. They belong to that overlay: Escape there must not close her, nor Tab pull focus back.
+         if (!event.currentTarget.contains(event.target as Node)) return;
