@@ -204,7 +204,7 @@ export function pickMemories(data, link, { context = '', personaName = '' } = {}
 
 /* "필요한 기억만": instead of the preset's whole {{기억}}, this game room's own library gives its two newest
    scenes (so the story picks up where it stopped) and the memories that touch the scene now, up to ten in all. */
-// The card name comes first: a short sheet name ("마르첼로") may also be a separate, older entry in the library.
+// The card name comes first: a short sheet name (only a first name) may also be a separate, older entry in the library.
 export function pickGameMemories(data, names, { context = '', personaName = '' } = {}) {
   const people = memoryPeople(data);
   const person = names.filter(Boolean).map((name) => people.find((item) => item.name === name) ??
