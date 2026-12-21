@@ -1,8 +1,8 @@
 diff --git a/packages/client/src/components/chat/ChatArea.tsx b/packages/client/src/components/chat/ChatArea.tsx
-index acc9ebcf3..9e242cd0f 100644
+index 76b378525..f763ffff5 100644
 --- a/packages/client/src/components/chat/ChatArea.tsx
 +++ b/packages/client/src/components/chat/ChatArea.tsx
-@@ -496,6 +496,7 @@ const GameSurface = lazy(async () => {
+@@ -539,6 +539,7 @@ const GameSurface = lazy(async () => {
    const module = await import("../game/GameSurface");
    return { default: module.GameSurface };
  });
@@ -10,7 +10,7 @@ index acc9ebcf3..9e242cd0f 100644
  
  const loadCharacterScheduleEditorModal = async () => {
    const module = await import("./CharacterScheduleEditorModal");
-@@ -602,6 +603,7 @@ export const ChatArea = memo(function ChatArea({
+@@ -645,6 +646,7 @@ export const ChatArea = memo(function ChatArea({
    const activeChatId = useChatStore((state) => state.activeChatId);
    const { data: chat, error, refetch, isPlaceholderData, failureCount, errorUpdateCount } = useChat(activeChatId);
    const metadata = chat ? readChatMetadata(chat) : {};
@@ -18,7 +18,7 @@ index acc9ebcf3..9e242cd0f 100644
    // Keep the local host registered while the next chat loads. Multiplayer registers its own host
    // once the room is ready; its setup screen must not offer Chat Settings.
    const hostsChatSettings = Boolean(activeChatId && !(metadata.multiplayerSetup === true || metadata.multiplayer));
-@@ -628,7 +630,7 @@ export const ChatArea = memo(function ChatArea({
+@@ -671,7 +673,7 @@ export const ChatArea = memo(function ChatArea({
        <ChatOpeningState error={error} onRetry={refetch} onBack={() => useChatStore.getState().setActiveChatId(null)} />
      );
    const chatSettingsButton =
@@ -27,8 +27,8 @@ index acc9ebcf3..9e242cd0f 100644
        <ChatSettingsBubble
          chatId={chat.id}
          mode={readChatMode(chat)}
-@@ -4204,6 +4206,13 @@ const LocalChatArea = memo(function LocalChatArea({
-   // ═══════════════════════════════════════════════
+@@ -4402,6 +4404,13 @@ const LocalChatArea = memo(function LocalChatArea({
+   // Game mode — RPG surface with GM narration, map, party chat
    if (chatMode === "game") {
      if (!chat) return surfaceFallback;
 +    if (chatMeta.gameVariant === "coc7-keeper") {
@@ -220,18 +220,18 @@ index 7acd1cc81..dc3cac70f 100644
          />
        ) : null}
 diff --git a/packages/client/src/components/layout/ChatSidebar.tsx b/packages/client/src/components/layout/ChatSidebar.tsx
-index 7a4154909..446210b63 100644
+index 0f06e6f00..9892a2abd 100644
 --- a/packages/client/src/components/layout/ChatSidebar.tsx
 +++ b/packages/client/src/components/layout/ChatSidebar.tsx
-@@ -10,6 +10,7 @@ import {
+@@ -8,6 +8,7 @@ import {
    MessageSquareText,
    Search,
    Trash2,
 +  Pencil,
    Plus,
    Check,
-   Download,
-@@ -41,6 +42,7 @@ import {
+   GitBranch,
+@@ -40,6 +41,7 @@ import {
    useDeleteChat,
    useDeleteChatGroup,
    usePrefetchChatMessages,
@@ -239,22 +239,23 @@ index 7a4154909..446210b63 100644
  } from "../../hooks/use-chats";
  import { useChatPresets, useApplyChatPreset } from "../../hooks/use-chat-presets";
  import { useConnections } from "../../hooks/use-connections";
-@@ -55,12 +57,13 @@ import {
- import { useCharacterSummaries } from "../../hooks/use-characters";
- import { handleFolderRenameKeyDown, useFolderRenameGesture } from "../../hooks/use-folder-rename-gesture";
- import { useChatStore } from "../../stores/chat.store";
--import { confirmNonEmptyFolderDelete, showConfirmDialog } from "../../lib/app-dialogs";
-+import { confirmNonEmptyFolderDelete, showConfirmDialog, showPromptDialog } from "../../lib/app-dialogs";
- import { isMobileShellViewport, selectSidebarShown, useUIStore, type UserStatus } from "../../stores/ui.store";
- import { cn, getAvatarCropStyle } from "../../lib/utils";
+@@ -62,6 +64,7 @@ import {
+   promptNewSubfolderName,
+   showConfirmDialog,
+   showConfirmWithOptionDialog,
++  showPromptDialog,
+ } from "../../lib/app-dialogs";
+ import { folderTree, MAX_FOLDER_DEPTH, nestFolders, withFolderDescendants } from "../../lib/folder-tree";
+ import {
+@@ -75,6 +78,7 @@ import { cn } from "../../lib/utils";
  import { chatBackgroundMetadataToUrl } from "../../lib/backgrounds";
  import { formatRelativeContact } from "../../lib/relative-time";
  import { ChatRowPeek } from "./ChatRowPeek";
 +import { HomeNewChatLauncher } from "../chat/HomeNewChatLauncher";
- import { Fragment, lazy, Suspense, useState, useCallback, useMemo, useRef, useEffect } from "react";
- import { useTouchFolderDrag } from "../../hooks/use-touch-folder-drag";
- import { usePresenceClock } from "../../hooks/use-presence-clock";
-@@ -267,6 +270,29 @@ export function ChatSidebar() {
+ import { Avatar } from "../ui/Avatar";
+ import { Fragment, lazy, Suspense, useState, useCallback, useContext, useMemo, useRef, useEffect } from "react";
+ import { floatFromSidebar, sidebarPullFor, usePanelFloatAvailable } from "./PanelFloatHost";
+@@ -282,6 +286,29 @@ export function ChatSidebar() {
    const { data: chatPresetsData } = useChatPresets();
    const applyChatPreset = useApplyChatPreset();
    const deleteChat = useDeleteChat();
@@ -284,7 +285,7 @@ index 7a4154909..446210b63 100644
    const deleteChatGroup = useDeleteChatGroup();
    const bulkExportChats = useBulkExportChats();
    const activeChatId = useChatStore((s) => s.activeChatId);
-@@ -1489,6 +1515,22 @@ export function ChatSidebar() {
+@@ -1736,6 +1763,21 @@ export function ChatSidebar() {
              )
            )}
  
@@ -303,24 +304,19 @@ index 7a4154909..446210b63 100644
 +              <Pencil size="0.75rem" />
 +            </button>
 +          )}
-+
-           {/* Delete button */}
            {!multiSelectMode && (
-             <button
-@@ -1614,24 +1656,43 @@ export function ChatSidebar() {
-           className="hidden"
-           onChange={handleImportChatFile}
-         />
--        <button
+             <LibraryRowActions>
+               <LibraryDeleteButton
+@@ -1913,20 +1955,39 @@ export function ChatSidebar() {
+ 
+       {/* Add and Import / Export: two equal halves aligned with LibraryToolbar's action row. */}
+       <div ref={chatActionsRef} className="flex gap-2 px-3 pt-2">
+-        <IconButton
 -          onClick={handleNewChatFromTab}
 -          disabled={createChat.isPending}
--          className={cn(
--            "mari-chrome-control mari-chrome-control--primary mari-chat-mode-action",
--            ACTION_BUTTON_LAYOUT,
--            activeModeConfig.logoModeClass,
--          )}
--          title={t(`navigation.chatSidebar.new.${activeTab}`)}
--          aria-label={t(`navigation.chatSidebar.new.${activeTab}`)}
+-          variant="primary"
+-          className={cn("mari-chat-mode-action", ACTION_BUTTON_LAYOUT, activeModeConfig.logoModeClass)}
+-          label={t(`navigation.chatSidebar.new.${activeTab}`)}
 -        >
 -          <ActionContent
 -            icon={Plus}
@@ -328,7 +324,7 @@ index 7a4154909..446210b63 100644
 -            showIcon={chatActionIcons}
 -            iconClassName="mari-rgb-static-icon"
 -          />
--        </button>
+-        </IconButton>
 +        {activeTab === "game" ? (
 +          <HomeNewChatLauncher
 +            mode="game"
@@ -347,16 +343,12 @@ index 7a4154909..446210b63 100644
 +            />
 +          </HomeNewChatLauncher>
 +        ) : (
-+          <button
++          <IconButton
 +            onClick={handleNewChatFromTab}
 +            disabled={createChat.isPending}
-+            className={cn(
-+              "mari-chrome-control mari-chrome-control--primary mari-chat-mode-action",
-+              ACTION_BUTTON_LAYOUT,
-+              activeModeConfig.logoModeClass,
-+            )}
-+            title={t(`navigation.chatSidebar.new.${activeTab}`)}
-+            aria-label={t(`navigation.chatSidebar.new.${activeTab}`)}
++            variant="primary"
++            className={cn("mari-chat-mode-action", ACTION_BUTTON_LAYOUT, activeModeConfig.logoModeClass)}
++            label={t(`navigation.chatSidebar.new.${activeTab}`)}
 +          >
 +            <ActionContent
 +              icon={Plus}
@@ -364,60 +356,56 @@ index 7a4154909..446210b63 100644
 +              showIcon={chatActionIcons}
 +              iconClassName="mari-rgb-static-icon"
 +            />
-+          </button>
++          </IconButton>
 +        )}
-         <button
-           onClick={() => chatImportInputRef.current?.click()}
+         <IconButton
+           onClick={() => setChatImportExportOpen(true)}
            disabled={isImportingChat}
-@@ -1842,17 +1903,30 @@ export function ChatSidebar() {
-                 `navigation.chatSidebar.empty.${searchQuery.trim() || activeTag ? "filtered" : "initial"}.${activeTab}`,
-               )}
-             </p>
--            <button
--              onClick={handleNewChatFromTab}
--              disabled={createChat.isPending}
--              className={cn(
--                "mari-chrome-control mari-chrome-control--compact mari-chat-mode-action mt-1",
--                activeModeConfig.logoModeClass,
--              )}
--            >
--              <span>+</span>
--              {t(`navigation.chatSidebar.new.${activeTab}`)}
--            </button>
-+            {activeTab === "game" ? (
-+              <HomeNewChatLauncher
-+                mode="game"
-+                className={cn(
-+                  "mari-chrome-control--compact mari-chat-mode-action mt-1",
-+                  activeModeConfig.logoModeClass,
-+                )}
-+              >
-+                <span>+</span>
-+                {t("navigation.chatSidebar.new.game")}
-+              </HomeNewChatLauncher>
-+            ) : (
-+              <button
-+                onClick={handleNewChatFromTab}
-+                disabled={createChat.isPending}
-+                className={cn(
-+                  "mari-chrome-control mari-chrome-control--compact mari-chat-mode-action mt-1",
-+                  activeModeConfig.logoModeClass,
-+                )}
-+              >
-+                <span>+</span>
-+                {t(`navigation.chatSidebar.new.${activeTab}`)}
-+              </button>
-+            )}
-           </div>
+@@ -2128,15 +2189,28 @@ export function ChatSidebar() {
+               `navigation.chatSidebar.empty.${searchQuery.trim() || hasTagFilter ? "filtered" : "initial"}.${activeTab}`,
+             )}
+             action={
+-              <Button
+-                onClick={handleNewChatFromTab}
+-                disabled={createChat.isPending}
+-                size="compact"
+-                className={cn("mari-chat-mode-action mt-1", activeModeConfig.logoModeClass)}
+-              >
+-                <span>+</span>
+-                {t(`navigation.chatSidebar.new.${activeTab}`)}
+-              </Button>
++              activeTab === "game" ? (
++                <HomeNewChatLauncher
++                  mode="game"
++                  className={cn(
++                    "mari-chrome-control--compact mari-chat-mode-action mt-1",
++                    activeModeConfig.logoModeClass,
++                  )}
++                >
++                  <span>+</span>
++                  {t("navigation.chatSidebar.new.game")}
++                </HomeNewChatLauncher>
++              ) : (
++                <Button
++                  onClick={handleNewChatFromTab}
++                  disabled={createChat.isPending}
++                  size="compact"
++                  className={cn("mari-chat-mode-action mt-1", activeModeConfig.logoModeClass)}
++                >
++                  <span>+</span>
++                  {t(`navigation.chatSidebar.new.${activeTab}`)}
++                </Button>
++              )
+             }
+           />
          )}
- 
 diff --git a/packages/client/src/hooks/use-chats.ts b/packages/client/src/hooks/use-chats.ts
-index 9e9a3a1f8..6e833701a 100644
+index 1fd1ff3aa..97f993d5d 100644
 --- a/packages/client/src/hooks/use-chats.ts
 +++ b/packages/client/src/hooks/use-chats.ts
-@@ -945,10 +945,11 @@ export function useCreateChat() {
-       personaId?: string | null;
-       personaCharacterId?: string | null;
+@@ -1155,10 +1155,11 @@ export function useCreateChat() {
+       /** The player card from either library; the server files it by the card's library (#10015). */
+       playerCardId?: string | null;
        promptPresetId?: string | null;
 +      gameVariant?: "coc7-keeper";
      }) => api.post<Chat>("/chats", data),
@@ -430,10 +418,10 @@ index 9e9a3a1f8..6e833701a 100644
          }
          qc.setQueryData(chatKeys.detail(chat.id), chat);
 diff --git a/packages/client/src/localization/locales/en.json b/packages/client/src/localization/locales/en.json
-index 3c677abac..7b47fb4d3 100644
+index 444aece3f..3954992df 100644
 --- a/packages/client/src/localization/locales/en.json
 +++ b/packages/client/src/localization/locales/en.json
-@@ -5856,6 +5856,8 @@
+@@ -6548,6 +6548,8 @@
    "home.learn.tutorialDescription": "Walk through the essentials again.",
    "home.learn.tutorialTitle": "Replay tutorial",
    "home.newChat.chooseMode": "Choose a chat mode",
@@ -443,18 +431,18 @@ index 3c677abac..7b47fb4d3 100644
    "home.newChat.defaultName": "New {{mode}}",
    "home.newChat.gameDescription": "A cross between a Visual Novel and an RPG, with a Game Master hosting a game for you to play.",
 diff --git a/packages/server/src/routes/chats.routes.ts b/packages/server/src/routes/chats.routes.ts
-index 280539ed1..e710e2eea 100644
+index 9d97f59ae..2a52fd4e2 100644
 --- a/packages/server/src/routes/chats.routes.ts
 +++ b/packages/server/src/routes/chats.routes.ts
-@@ -1527,6 +1527,7 @@ export async function chatsRoutes(app: FastifyInstance) {
-       return reply.status(400).send({ error: "Selected character identity is invalid or unavailable." });
+@@ -608,6 +608,7 @@ export async function chatsRoutes(app: FastifyInstance) {
+       return reply.status(400).send({ error: "Only a card from Personas can be the Game player." });
      }
      const body = req.body as Record<string, unknown>;
 +    const cocGame = input.mode === "game" && body.gameVariant === "coc7-keeper";
      let chat = await storage.create(
        input,
        normalizeTimestampOverrides({
-@@ -1536,8 +1537,11 @@ export async function chatsRoutes(app: FastifyInstance) {
+@@ -617,8 +618,11 @@ export async function chatsRoutes(app: FastifyInstance) {
      );
      if (!chat) return chat;
      // No Model picked: the chat follows Main. Without this flag generation treats the empty id as a deleted Model.
@@ -469,84 +457,137 @@ index 280539ed1..e710e2eea 100644
      }
  
 diff --git a/packages/server/src/routes/gallery.routes.ts b/packages/server/src/routes/gallery.routes.ts
-index 889336c47..a18ba5ee5 100644
+index a517700de..ff1248e91 100644
 --- a/packages/server/src/routes/gallery.routes.ts
 +++ b/packages/server/src/routes/gallery.routes.ts
-@@ -12,14 +12,17 @@ import {
+@@ -44,6 +44,7 @@ import {
+   resolveRegenerationImageConnection,
+ } from "../services/gallery/gallery-image-connection.js";
+ import { createGalleryImageRequests } from "../services/gallery/gallery-image-requests.js";
++import { cocPriceFor } from "./coc7-prices.js";
+ import { reviseImagePromptDraft } from "../services/gallery/gallery-prompt-revision.js";
+ import { createGallerySelfies } from "../services/gallery/gallery-selfie.js";
+ import { GallerySceneVideoRequestError, createGalleryVideos } from "../services/gallery/gallery-videos.js";
+@@ -143,7 +144,9 @@ export async function galleryRoutes(app: FastifyInstance) {
+   const characterGallery = createCharacterGalleryStorage(app.db);
+   const personaGallery = createPersonaGalleryStorage(app.db);
+   const chatAssets = createGalleryChatAssets(app.db);
+-  const imageRequests = createGalleryImageRequests(app.db);
++  const imageRequests = createGalleryImageRequests(app.db, {
++    priceFor: (connection, model) => cocPriceFor(app, connection, model),
++  });
+   const galleryVideos = createGalleryVideos(app.db);
+   const takeGallerySelfie = createGallerySelfies(app.db);
+ 
+diff --git a/packages/server/src/routes/index.ts b/packages/server/src/routes/index.ts
+index d6857e494..21a8b74de 100644
+--- a/packages/server/src/routes/index.ts
++++ b/packages/server/src/routes/index.ts
+@@ -57,6 +57,7 @@ import { themesRoutes } from "./themes.routes.js";
+ import { appSettingsRoutes } from "./app-settings.routes.js";
+ import { achievementsRoutes } from "./achievements.routes.js";
+ import { gameRoutes } from "./game.routes.js";
++import { cocGameRoutes } from "./coc7-game.routes.js";
+ import { combatDirectorRoutes } from "./combat-director.routes.js";
+ import type { RoomFightBridge } from "../services/game/combat-director-session.js";
+ import { gameInventoryRoutes } from "./game-inventory.routes.js";
+@@ -178,6 +179,7 @@ export async function registerRoutes(app: FastifyInstance) {
+     roomSessions: multiplayer,
+     onRoomRuntimeReady: (runtime: MultiplayerGameRuntime) => multiplayer.setGameRuntime(runtime),
+   });
++  await app.register(cocGameRoutes, { prefix: "/api/game" });
+   await app.register(multiplayerRoutes, { prefix: "/api/multiplayer", service: multiplayer });
+   await app.register(combatDirectorRoutes, {
+     prefix: "/api/game/combat/director",
+diff --git a/packages/server/src/services/gallery/gallery-image-connection.ts b/packages/server/src/services/gallery/gallery-image-connection.ts
+index ca141aaa4..405e48bca 100644
+--- a/packages/server/src/services/gallery/gallery-image-connection.ts
++++ b/packages/server/src/services/gallery/gallery-image-connection.ts
+@@ -27,14 +27,18 @@ export async function resolveGalleryImageConnection(db: DB, chatMode: string, me
+     return null;
+   });
+   // Conversation has no Illustrator: its pictures use the chat's image connection, as `/selfie` does.
++  // CoC7 Keeper: the campaign's own image connection comes first.
++  const coc7ImageConnectionId =
++    metadata.gameVariant === "coc7-keeper" ? trimmedStringOrNull(metadata.illustratorImageConnectionId) : null;
+   const configuredId =
+-    chatMode === "conversation"
++    coc7ImageConnectionId ||
++    (chatMode === "conversation"
+       ? (trimmedStringOrNull(metadata.imageGenConnectionId) ?? "")
+       : resolveIllustratorImageConnectionId(
+           chatMode,
+           metadata,
+           parseJsonRecord(illustrator?.settings).imageConnectionId,
+-        );
++        ));
+   let connection = configuredId ? await connections.getWithKey(configuredId) : null;
+   if (configuredId && connection?.provider !== "image_generation") {
+     connection = null;
+@@ -46,7 +50,7 @@ export async function resolveGalleryImageConnection(db: DB, chatMode: string, me
+     );
+   }
+   connection ??= await connections.getDefaultForImageGeneration();
+-  return { connection, connections };
++  return { connection, connections, illustrator };
+ }
+ 
+ export function resolveGalleryImageTarget(connection: {
+diff --git a/packages/server/src/services/gallery/gallery-image-requests.ts b/packages/server/src/services/gallery/gallery-image-requests.ts
+index cf111a442..ee6cfa20e 100644
+--- a/packages/server/src/services/gallery/gallery-image-requests.ts
++++ b/packages/server/src/services/gallery/gallery-image-requests.ts
+@@ -7,8 +7,10 @@ import {
    imageEditValidationError,
-   parseChatImageGenerationRecord,
-   LOCAL_SIDECAR_CONNECTION_ID,
+   isNativeNovelAiHost,
+   mergeNegativePrompt,
 +  normalizeAgentPromptTemplateSelectionMap,
-   readImageAppearanceOverride,
-   resolveImageBackend,
+   normalizeImagePromptInstructions,
+   parseChatImageGenerationRecord,
 +  resolveAgentPromptTemplate,
    resolveGameSetupArtStylePrompt,
-   VIDEO_GENERATION_SETTINGS_KEY,
-   normalizeVideoGenerationUserSettings,
  } from "@marinara-engine/shared";
- import { createGalleryStorage } from "../services/storage/gallery.storage.js";
- import { listSpriteCatalog } from "../services/sprites/sprite-catalog.js";
-+import { cocPriceFor } from "./coc7-prices.js";
- import { resolveChatUserIdentity } from "../services/chat-user-identity.js";
- import { createChatsStorage } from "../services/storage/chats.storage.js";
- import { createCharactersStorage } from "../services/storage/characters.storage.js";
-@@ -46,7 +49,7 @@ import {
-   resolveConnectionImageDefaults,
-   resolveConnectionImageQuality,
- } from "../services/image/image-generation-defaults.js";
--import { loadImageGenerationUserSettings } from "../services/image/image-generation-settings.js";
-+import { loadImageGenerationUserSettings, resolveIllustratorImageSize } from "../services/image/image-generation-settings.js";
- import {
-   NOVELAI_CHARACTER_PROMPT_RULES,
-   NOVELAI_V5_MAX_CHARACTER_PROMPTS,
-@@ -82,9 +85,14 @@ import {
- import { resolveImageConnectionFallback } from "../services/generation/media-connection-fallback.js";
- import { resolveIllustratorPromptRuntime } from "../services/generation/illustrator-prompt-runtime.js";
- import { normalizeAgentMaxTokens } from "../services/generation/generation-parameters.js";
--import { resolveAgentsDefaultConnectionId } from "../services/generation/agent-resolution.js";
-+import {
-+  getAgentFallbackPrompt,
-+  resolveAgentsDefaultConnectionId,
-+  resolveEffectiveAgentSettings,
-+} from "../services/generation/agent-resolution.js";
- import { sidecarModelService } from "../services/sidecar/sidecar-model.service.js";
- import type { ChatMessage } from "../services/llm/base-provider.js";
-+import { writeManualIllustratorPromptPlan } from "../services/generation/illustrator-manual-prompt-generation.js";
- import { resolveIllustratorImageConnectionId } from "../services/generation/illustrator-background-generation.js";
- import { resolveConversationSelfieSystemPrompt } from "../services/conversation/selfie-prompt.js";
- import { appendImagePromptInstructions } from "../services/generation/image-prompt-instructions.js";
-@@ -137,6 +145,8 @@ import {
-   toVideoReferenceImage,
- } from "../services/video/chat-video-generation.js";
- import {
+ import type { DB } from "../../db/connection.js";
+@@ -31,7 +33,11 @@ import {
+ import { runImageGenerationRequest } from "../image/image-generation-queue.js";
+ import { readGalleryImage } from "../image/gallery-image-path.js";
+ import { resolveConnectionImageDefaults, resolveConnectionImageQuality } from "../image/image-generation-defaults.js";
+-import { loadImageGenerationUserSettings } from "../image/image-generation-settings.js";
++import { loadImageGenerationUserSettings, resolveIllustratorImageSize } from "../image/image-generation-settings.js";
++import { getAgentFallbackPrompt, resolveEffectiveAgentSettings } from "../generation/agent-resolution.js";
++import { writeManualIllustratorPromptPlan } from "../generation/illustrator-manual-prompt-generation.js";
++import { resolveIllustratorPromptRuntime } from "../generation/illustrator-prompt-runtime.js";
++import { resolveBaseUrl } from "../generation/connection-base-url.js";
+ import { resolveImagePromptReviewSize, resolveReviewedImagePromptSubmission } from "../image/image-prompt-review.js";
+ import { buildBackgroundProviderPrompt, buildSceneIllustrationProviderPrompt } from "../game/game-asset-generation.js";
+ import { persistChatImageVersionToEntityGalleries } from "../image/entity-image-variants.js";
+@@ -49,6 +55,8 @@ import {
+   recordedWardrobePathsFor,
+   resolveIllustratorCharacterReferences,
+   suppressesReferencePromptLine,
 +  illustratorPromptTemplateOwnsComposition,
 +  mergeIllustratorNegativePrompt,
-   readPreferredCharacterReferenceImage,
-   readPreferredPersonaReferenceImage,
- } from "../services/image/illustrator-references.js";
-@@ -253,6 +263,13 @@ const generateGalleryImageSchema = z.object({
-   mapsArtworkContext: mapsArtworkContextSchema.optional(),
-   promptOverride: z.string().trim().min(1).max(200_000).optional(),
-   negativePromptOverride: z.string().max(200_000).optional(),
-+  /** CoC 7th: Image Appearance Override tags of the investigator/persona shown, placed word for word. */
-+  appearances: z
-+    .array(z.object({ name: z.string().trim().min(1).max(120), tags: z.string().trim().min(1).max(2_000) }))
-+    .max(4)
-+    .optional(),
-+  /** CoC 7th: the text connection that writes the illustration prompt, chosen in the CoC settings. */
-+  promptConnectionId: z.string().trim().min(1).max(200).optional(),
-   debugMode: z.boolean().optional().default(false),
- });
+ } from "../image/illustrator-references.js";
+ import { readSpatialLocationReferenceImageById } from "../image/spatial-location-reference.js";
+ import {
+@@ -57,7 +65,11 @@ import {
+   referenceRoleOf,
+   referencePictureRoom,
+ } from "../image/reference-budget.js";
+-import { resolveImageStyleGuidanceText } from "../image/image-prompt-compiler.js";
++import {
++  compileImagePrompt,
++  removeCopiedPromptGuidance,
++  resolveImageStyleGuidanceText,
++} from "../image/image-prompt-compiler.js";
+ import { parseChatMetadata } from "../chats/chat-records.js";
+ import { isDebugAgentsEnabled } from "../../config/runtime-config.js";
+ import { debugJson, logger, logDebugOverride } from "../../lib/logger.js";
+@@ -102,7 +114,53 @@ function galleryPictureShapeSize(shape: GalleryPictureShape, size: { width: numb
+   return shape === "wide" ? { width: long, height: short } : { width: short, height: long };
+ }
  
-@@ -267,6 +284,51 @@ const extractedGalleryCharacterPromptSchema = galleryCharacterPromptSchema
-   .extend({ position: galleryCharacterPromptSchema.shape.position.catch(undefined) })
-   .strict();
- 
-+/**
-+ * CoC 7th: puts each person's override tags word for word where the prompt writer left their `@@name@@` marker
-+ * (inside that person's `|` segment), so the tags neither get paraphrased nor land after the scene tags.
-+ * Returns the names placed; markers left for anyone else are removed.
-+ */
+-export function createGalleryImageRequests(db: DB) {
 +function placeCoc7Appearances(
 +  prompt: string,
 +  appearances: Array<{ name: string; tags: string }> | undefined,
@@ -565,20 +606,18 @@ index 889336c47..a18ba5ee5 100644
 +  return { prompt: text, placed };
 +}
 +
-+/**
-+ * Appends override tags as `Name's Appearance: tags` lines, the format Marinara's Illustrator uses,
-+ * unless the prompt writer already copied them in.
-+ */
 +function withCoc7Appearances(
 +  prompt: string,
 +  appearances: Array<{ name: string; tags: string }> | undefined,
 +  visibleNames: string[] | undefined,
 +): string {
 +  let shown = appearances ?? [];
-+  // The prompt writer lists who is actually visible, so a person a scene only mentions ("수아 is not home") stays out.
-+  // Names match whole (a note in brackets aside), so 이수아 or 수아의 어머니 never count as 수아.
 +  if (visibleNames?.length) {
-+    const bare = (name: string) => name.replace(/[(（[].*?[)）\]]/gu, "").trim().toLowerCase();
++    const bare = (name: string) =>
++      name
++        .replace(/[(（[].*?[)）\]]/gu, "")
++        .trim()
++        .toLowerCase();
 +    const visible = new Set(visibleNames.map(bare));
 +    shown = shown.filter(({ name }) => visible.has(bare(name)));
 +  }
@@ -587,41 +626,19 @@ index 889336c47..a18ba5ee5 100644
 +  return `${prompt}\n\n${missing.map(({ name, tags }) => `${name}'s Appearance: ${tags}`).join("\n")}`;
 +}
 +
- /** Re-send an existing image's final request, possibly edited (#7767). */
- export const regenerateGalleryImageSchema = z.object({
-   prompt: z.string().trim().min(1).max(200_000),
-@@ -340,6 +402,11 @@ const previewGalleryImagesSchema = z.object({
-         title: z.string().trim().min(1).max(200),
-         prompt: z.string().trim().min(1).max(7_000),
-         mapsArtworkContext: mapsArtworkContextSchema.optional(),
-+        appearances: z
-+          .array(z.object({ name: z.string().trim().min(1).max(120), tags: z.string().trim().min(1).max(2_000) }))
-+          .max(4)
-+          .optional(),
-+        promptConnectionId: z.string().trim().min(1).max(200).optional(),
-       }),
-     )
-     .min(1)
-@@ -452,7 +519,8 @@ async function resolveGalleryImageConnection(
-     logger.warn(err, "[gallery/generate-image] Failed to read Illustrator settings");
-     return null;
-   });
--  const configuredId = resolveIllustratorImageConnectionId(
-+  const chatIllustratorId = metadata.gameVariant === "coc7-keeper" && readTrimmedString(metadata.illustratorImageConnectionId);
-+  const configuredId = chatIllustratorId || resolveIllustratorImageConnectionId(
-     chatMode,
-     metadata,
-     parseJsonRecord(illustrator?.settings).imageConnectionId,
-@@ -468,7 +536,7 @@ async function resolveGalleryImageConnection(
-     );
-   }
-   connection ??= await connections.getDefaultForImageGeneration();
--  return { connection, connections };
-+  return { connection, connections, illustrator };
- }
- 
- export function resolveGalleryImageTarget(connection: {
-@@ -909,13 +977,15 @@ export async function galleryRoutes(app: FastifyInstance) {
++type GalleryImageRequestOptions = {
++  /** CoC7 Keeper: the price of the prompt writer's model, shown with its usage. */
++  priceFor?: (
++    connection: { id: string; provider: string; baseUrl?: string | null; name?: string },
++    model: string,
++  ) => Promise<unknown>;
++};
++
++export function createGalleryImageRequests(db: DB, options: GalleryImageRequestOptions = {}) {
+   const storage = createGalleryStorage(db);
+   const chats = createChatsStorage(db);
+   const characters = createCharactersStorage(db);
+@@ -127,13 +185,19 @@ export function createGalleryImageRequests(db: DB) {
      }
  
      const metadata = parseChatMetadata(chat.metadata);
@@ -631,16 +648,20 @@ index 889336c47..a18ba5ee5 100644
 +    if (usesGameMapIllustrator && metadata.enableSpriteGeneration !== true) {
        throw new GalleryImageRequestError(400, "Enable Game Illustrator in Chat Settings before creating map artwork.");
      }
--    if (chat.mode === "game" && !readTrimmedString(metadata.gameImageConnectionId)) {
-+    if (usesGameMapIllustrator && !readTrimmedString(metadata.gameImageConnectionId)) {
+-    if (chat.mode === "game" && !trimmedStringOrNull(metadata.gameImageConnectionId)) {
++    if (usesGameMapIllustrator && !trimmedStringOrNull(metadata.gameImageConnectionId)) {
        throw new GalleryImageRequestError(400, "Choose the Game Illustrator image connection in Chat Settings first.");
      }
--    const { connection: imageConnection, connections } = await resolveGalleryImageConnection(app, chat.mode, metadata);
-+    const { connection: imageConnection, connections, illustrator } = await resolveGalleryImageConnection(app, chat.mode, metadata);
+-    const { connection: imageConnection, connections } = await resolveGalleryImageConnection(db, chat.mode, metadata);
++    const {
++      connection: imageConnection,
++      connections,
++      illustrator,
++    } = await resolveGalleryImageConnection(db, chat.mode, metadata);
      if (!imageConnection) {
        throw new GalleryImageRequestError(
          400,
-@@ -946,6 +1016,10 @@ export async function galleryRoutes(app: FastifyInstance) {
+@@ -164,6 +228,10 @@ export function createGalleryImageRequests(db: DB) {
  
      return {
        chat,
@@ -651,7 +672,7 @@ index 889336c47..a18ba5ee5 100644
        imageConnection,
        imageSettings,
        imageDefaults,
-@@ -963,6 +1037,131 @@ export async function galleryRoutes(app: FastifyInstance) {
+@@ -181,6 +249,158 @@ export function createGalleryImageRequests(db: DB) {
      };
    }
  
@@ -666,34 +687,49 @@ index 889336c47..a18ba5ee5 100644
 +    },
 +    signal?: AbortSignal,
 +  ) {
-+    const { chat, metadata, illustrator, connections, imageConnection, imageSettings, styleProfileId, imageDefaults } = context;
-+    const settings = resolveEffectiveAgentSettings({ agentType: "illustrator", settings: illustrator?.settings, chatMetadata: metadata });
++    const { chat, metadata, illustrator, connections, imageConnection, imageSettings, styleProfileId, imageDefaults } =
++      context;
++    const settings = resolveEffectiveAgentSettings({
++      agentType: "illustrator",
++      settings: illustrator?.settings,
++      chatMetadata: metadata,
++    });
 +    const promptTemplate = resolveAgentPromptTemplate({
 +      promptTemplate: illustrator?.promptTemplate,
 +      fallbackPromptTemplate: getAgentFallbackPrompt("illustrator", settings),
 +      settings,
 +      selectedPromptTemplateId: normalizeAgentPromptTemplateSelectionMap(metadata.agentPromptTemplateIds).illustrator,
 +    });
-+    const chosenConnectionId = readTrimmedString(input.promptConnectionId);
++    const chosenConnectionId = trimmedStringOrNull(input.promptConnectionId);
 +    const promptConnectionId =
-+      chosenConnectionId || readTrimmedString(illustrator?.connectionId) || chat.connectionId || (await connections.getDefault())?.id || null;
-+    const usePromptWriter = !input.promptOverride && (promptConnectionId || readTrimmedString(metadata.illustratorPromptConnectionId));
++      chosenConnectionId ||
++      trimmedStringOrNull(illustrator?.connectionId) ||
++      chat.connectionId ||
++      (await connections.getDefault())?.id ||
++      null;
++    const usePromptWriter =
++      !input.promptOverride && (promptConnectionId || trimmedStringOrNull(metadata.illustratorPromptConnectionId));
 +    const styleInstruction = [context.styleProfile.styleText, context.artStyle].filter(Boolean).join("\n");
 +    let plan: Awaited<ReturnType<typeof writeManualIllustratorPromptPlan>>["plan"] | undefined;
-+    // The prompt writer's tokens go back with the picture, so the CoC receipt counts them like its other calls.
-+    let promptCall: { model: string; provider: string; connection: string; pricing: unknown; usage: Record<string, number> | null } | undefined;
++    let promptCall:
++      | { model: string; provider: string; connection: string; pricing: unknown; usage: Record<string, number> | null }
++      | undefined;
 +    if (usePromptWriter) {
 +      const runtime = await resolveIllustratorPromptRuntime({
-+        // The connection picked in the CoC settings wins over the chat-level Illustrator override.
 +        chatMetadata: chosenConnectionId ? { ...metadata, illustratorPromptConnectionId: null } : metadata,
 +        defaultConnection: null,
 +        defaultConnectionId: promptConnectionId,
 +        connections,
 +        resolveBaseUrl,
 +      });
-+      type CallUsage = { promptTokens?: number; cachedPromptTokens?: number; cacheWritePromptTokens?: number; completionTokens?: number; completionReasoningTokens?: number };
++      type CallUsage = {
++        promptTokens?: number;
++        cachedPromptTokens?: number;
++        cacheWritePromptTokens?: number;
++        completionTokens?: number;
++        completionReasoningTokens?: number;
++      };
 +      let usage: CallUsage | undefined;
-+      // ponytail: counts the one chatComplete the writer makes; a fallback connection is billed under the primary's model.
 +      const counted = Object.create(runtime.provider) as typeof runtime.provider;
 +      counted.chatComplete = async (...args: Parameters<typeof runtime.provider.chatComplete>) => {
 +        const result = await runtime.provider.chatComplete(...args);
@@ -730,12 +766,14 @@ index 889336c47..a18ba5ee5 100644
 +        debugLog: context.debugLog,
 +      }));
 +      const connection = await connections.getWithKey(runtime.connectionId).catch(() => null);
-+      const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : 0);
++      const count = (value: unknown) =>
++        typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
 +      promptCall = {
 +        model: runtime.model,
 +        provider: connection?.provider ?? "",
 +        connection: connection?.name ?? "",
-+        pricing: connection ? await cocPriceFor(app, connection, runtime.model).catch(() => null) : null,
++        pricing:
++          connection && options.priceFor ? await options.priceFor(connection, runtime.model).catch(() => null) : null,
 +        usage: usage
 +          ? {
 +              input: count(usage.promptTokens),
@@ -748,8 +786,12 @@ index 889336c47..a18ba5ee5 100644
 +      };
 +    }
 +
-+    const written = plan ? removeCopiedPromptGuidance(plan.prompt, [styleInstruction, imageConnection.imagePromptInstructions]) : input.prompt;
-+    const { prompt, placed } = plan ? placeCoc7Appearances(written, input.appearances) : { prompt: written, placed: new Set<string>() };
++    const written = plan
++      ? removeCopiedPromptGuidance(plan.prompt, [styleInstruction, imageConnection.imagePromptInstructions])
++      : input.prompt;
++    const { prompt, placed } = plan
++      ? placeCoc7Appearances(written, input.appearances)
++      : { prompt: written, placed: new Set<string>() };
 +    const compiled = compileImagePrompt({
 +      kind: "illustration",
 +      prompt: prompt || plan?.prompt || input.prompt,
@@ -768,7 +810,13 @@ index 889336c47..a18ba5ee5 100644
 +    const generatedPrompt = withCoc7Appearances(compiled.prompt, unplaced, plan?.characters);
 +    const reviewed = resolveReviewedImagePromptSubmission({
 +      generatedPrompt,
-+      generatedNegativePrompt: mergeIllustratorNegativePrompt(compiled.profile.promptMode, generatedPrompt, compiled.negativePrompt, plan?.negativePrompt ?? "", imageConnection),
++      generatedNegativePrompt: mergeIllustratorNegativePrompt(
++        compiled.profile.promptMode,
++        generatedPrompt,
++        compiled.negativePrompt,
++        plan?.negativePrompt ?? "",
++        imageConnection,
++      ),
 +      promptOverride: input.promptOverride,
 +      negativePromptOverride: input.negativePromptOverride,
 +    });
@@ -783,7 +831,7 @@ index 889336c47..a18ba5ee5 100644
    async function compileGalleryImageRequest(
      context: Awaited<ReturnType<typeof resolveGalleryImageGenerationContext>>,
      input: {
-@@ -971,8 +1170,12 @@ export async function galleryRoutes(app: FastifyInstance) {
+@@ -189,8 +409,12 @@ export function createGalleryImageRequests(db: DB) {
        mapsArtworkContext?: z.infer<typeof mapsArtworkContextSchema>;
        promptOverride?: string;
        negativePromptOverride?: string;
@@ -796,83 +844,69 @@ index 889336c47..a18ba5ee5 100644
      const compiled = await buildBackgroundProviderPrompt({
        chatId: context.chat.id,
        locationSlug: input.title?.trim() || "Gallery image",
-@@ -2267,7 +2470,7 @@ export async function galleryRoutes(app: FastifyInstance) {
-           const compiled = await compileGalleryImageRequest(context, item);
-           return {
-             id: item.id,
--            kind: "background" as const,
-+            kind: context.isCoc7 ? "illustration" : "background",
-             title: item.title,
-             sourcePrompt: item.prompt,
-             prompt: compiled.prompt,
-@@ -2308,7 +2511,8 @@ export async function galleryRoutes(app: FastifyInstance) {
-         return reply.status(err.statusCode).send({ error: err.message });
+@@ -533,7 +757,7 @@ export function createGalleryImageRequests(db: DB) {
+         const compiled = await compileGalleryImageRequest(context, item);
+         return {
+           id: item.id,
+-          kind: "background" as const,
++          kind: context.isCoc7 ? ("illustration" as const) : ("background" as const),
+           title: item.title,
+           sourcePrompt: item.prompt,
+           prompt: compiled.prompt,
+@@ -585,14 +809,15 @@ export function createGalleryImageRequests(db: DB) {
+         picture = await compileGalleryPictureRequest(context, input, signal);
+         compiledPrompt = picture;
+       } else {
+-        compiledPrompt = await compileGalleryImageRequest(context, input);
++        compiledPrompt = await compileGalleryImageRequest(context, input, signal);
        }
-       logger.warn(err, "[gallery/generate-image] Failed to preview Gallery image requests for chat %s", chatId);
--      return reply.status(500).send({ error: "Gallery image prompt preview failed" });
-+      const reason = err instanceof Error && err.message ? `: ${err.message.slice(0, 500)}` : "";
-+      return reply.status(500).send({ error: `Gallery image prompt preview failed${reason}` });
-     }
-   });
- 
-@@ -2317,21 +2521,23 @@ export async function galleryRoutes(app: FastifyInstance) {
-     if (!isValidChatId(chatId)) return reply.status(400).send({ error: "Invalid chatId" });
- 
-     const input = generateGalleryImageSchema.parse(req.body);
-+    const signal = createResponseAbortSignal(reply, SCENE_VIDEO_GENERATION_TIMEOUT_MS, "Gallery image generation");
-     let context: Awaited<ReturnType<typeof resolveGalleryImageGenerationContext>>;
-     let compiledPrompt: Awaited<ReturnType<typeof compileGalleryImageRequest>>;
-     try {
-       context = await resolveGalleryImageGenerationContext(chatId, input.debugMode);
--      compiledPrompt = await compileGalleryImageRequest(context, input);
-+      compiledPrompt = await compileGalleryImageRequest(context, input, signal);
      } catch (err) {
        if (err instanceof GalleryImageRequestError) {
-         return reply.status(err.statusCode).send({ error: err.message });
+         throw err;
        }
        logger.warn(err, "[gallery/generate-image] Failed to compile Gallery image request for chat %s", chatId);
--      return reply.status(500).send({ error: "Gallery image prompt compilation failed" });
-+      // The reason (the prompt writer's provider error, a context limit…) goes back with the message, so the
-+      // person can tell an empty balance from a broken connection without reading the server log.
+-      throw new GalleryImageRequestError(500, "Gallery image prompt compilation failed");
 +      const reason = err instanceof Error && err.message ? `: ${err.message.slice(0, 500)}` : "";
-+      return reply.status(500).send({ error: `Gallery image prompt compilation failed${reason}` });
++      throw new GalleryImageRequestError(500, `Gallery image prompt compilation failed${reason}`);
      }
  
--    const signal = createResponseAbortSignal(reply, SCENE_VIDEO_GENERATION_TIMEOUT_MS, "Gallery image generation");
--
-     context.debugLog("[debug/gallery/generate-image] prompt:\n%s", compiledPrompt.prompt);
-     if (compiledPrompt.negativePrompt) {
-       context.debugLog("[debug/gallery/generate-image] negative prompt:\n%s", compiledPrompt.negativePrompt);
-@@ -2380,7 +2586,11 @@ export async function galleryRoutes(app: FastifyInstance) {
-       if (!image) throw new Error("Generated Gallery image metadata could not be saved");
-       metadataSaved = true;
-       logger.info("[gallery/generate-image] Generated Gallery image for chat %s", chatId);
--      return { ...image, url: buildGalleryImageUrl(image, chatId) };
-+      return {
-+        ...image,
-+        url: buildGalleryImageUrl(image, chatId),
-+        ...("promptCall" in compiledPrompt && compiledPrompt.promptCall ? { promptCall: compiledPrompt.promptCall } : {}),
-+      };
+     // The composer's prompt review: what would be sent, with nothing generated or saved.
+@@ -718,6 +943,9 @@ export function createGalleryImageRequests(db: DB) {
+       return {
+         ...image,
+         url: buildGalleryImageUrl(image, chatId),
++        ...("promptCall" in compiledPrompt && compiledPrompt.promptCall
++          ? { promptCall: compiledPrompt.promptCall }
++          : {}),
+         ...(picture ? { usesReferences: referencesReached } : {}),
+       };
      } catch (err) {
-       if (savedFilePath && !metadataSaved) {
-         try {
-diff --git a/packages/server/src/routes/index.ts b/packages/server/src/routes/index.ts
-index 84f996665..883caf0a5 100644
---- a/packages/server/src/routes/index.ts
-+++ b/packages/server/src/routes/index.ts
-@@ -59,6 +59,7 @@ import { themesRoutes } from "./themes.routes.js";
- import { appSettingsRoutes } from "./app-settings.routes.js";
- import { achievementsRoutes } from "./achievements.routes.js";
- import { gameRoutes } from "./game.routes.js";
-+import { cocGameRoutes } from "./coc7-game.routes.js";
- import { combatDirectorRoutes, type RoomFightBridge } from "./combat-director.routes.js";
- import { gameInventoryRoutes } from "./game-inventory.routes.js";
- import { gameAssetsRoutes } from "./game-assets.routes.js";
-@@ -174,6 +175,7 @@ export async function registerRoutes(app: FastifyInstance) {
-     prefix: "/api/game",
-     onRoomRuntimeReady: (runtime: MultiplayerGameRuntime) => multiplayer.setGameRuntime(runtime),
-   });
-+  await app.register(cocGameRoutes, { prefix: "/api/game" });
-   await app.register(multiplayerRoutes, { prefix: "/api/multiplayer", service: multiplayer });
-   await app.register(combatDirectorRoutes, {
-     prefix: "/api/game/combat/director",
+diff --git a/packages/server/src/services/gallery/gallery-schemas.ts b/packages/server/src/services/gallery/gallery-schemas.ts
+index 71e9b2a4f..f3680fdeb 100644
+--- a/packages/server/src/services/gallery/gallery-schemas.ts
++++ b/packages/server/src/services/gallery/gallery-schemas.ts
+@@ -102,6 +102,12 @@ export const generateGalleryImageSchema = z.object({
+   writePrompt: z.boolean().optional().default(false),
+   /** `picture` only: the reviewed NovelAI character captions, sent back with `promptOverride`; `[]` clears them. */
+   characterPromptsOverride: z.array(galleryCharacterPromptSchema).max(NOVELAI_V5_MAX_CHARACTER_PROMPTS).optional(),
++  /** CoC7 Keeper: looks the prompt writer places at @@name@@ markers, and its text connection. */
++  appearances: z
++    .array(z.object({ name: z.string().trim().min(1).max(120), tags: z.string().trim().min(1).max(2_000) }))
++    .max(4)
++    .optional(),
++  promptConnectionId: z.string().trim().min(1).max(200).optional(),
+   debugMode: z.boolean().optional().default(false),
+ });
+ 
+@@ -182,6 +188,11 @@ export const previewGalleryImagesSchema = z.object({
+         title: z.string().trim().min(1).max(200),
+         prompt: z.string().trim().min(1).max(7_000),
+         mapsArtworkContext: mapsArtworkContextSchema.optional(),
++        appearances: z
++          .array(z.object({ name: z.string().trim().min(1).max(120), tags: z.string().trim().min(1).max(2_000) }))
++          .max(4)
++          .optional(),
++        promptConnectionId: z.string().trim().min(1).max(200).optional(),
+       }),
+     )
+     .min(1)
